@@ -12,6 +12,7 @@
     --muted: #655f59;       /* Meet #9aa0a6 */
     --accent: #754b07;      /* Meet #8ab4f8 */
     --danger: #15bcca;      /* Meet #ea4335 */
+    --control-danger: #ea4335;
     --btn: #c3bfbc;         /* Meet #3c4043 */
     --btn-hover: #b5b1ae;   /* Meet #4a4e51 */
     --border: #a09c97;      /* Meet #5f6368 */
@@ -93,6 +94,10 @@
 /* Spacing 4/8/12/16/24/32/48, radius 8/12/24 */
 * { box-sizing: border-box; }
 html { height: 100%; }
+html.theme-transition *:not(.tile):not(.call-body):not(.chat):not(.fullscreen-btn):not(#toast) {
+    transition: background-color .25s ease, color .25s ease, border-color .25s ease,
+        outline-color .25s ease, fill .25s ease, stroke .25s ease, box-shadow .25s ease;
+}
 body {
     margin: 0;
     min-height: 100dvh;
@@ -366,12 +371,15 @@ body.in-app main { flex: 1 1 0; }
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
     gap: 16px;
     padding: 0 16px;
+    transition: grid-template-columns .28s ease, column-gap .28s ease;
 }
-.chat-closed .call-body { grid-template-columns: minmax(0, 1fr); }
-.chat-closed .chat { display: none; }
+.chat-closed .call-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
+    column-gap: 0;
+}
 
 /* ---------- Video tiles ---------- */
 .grid {
@@ -388,11 +396,19 @@ body.in-app main { flex: 1 1 0; }
     background: var(--tile);
     border-radius: 12px;
     overflow: hidden;
-    outline: 3px solid transparent;
-    outline-offset: -3px;
-    transition: outline-color .15s;
+    transition: background-color .25s ease, color .25s ease;
 }
-.tile.speaking { outline-color: var(--accent); }
+.tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 3px solid transparent;
+    border-radius: inherit;
+    pointer-events: none;
+    transition: border-color .15s ease;
+}
+.tile.speaking::after { border-color: var(--accent); }
 .tile video {
     width: 100%;
     height: 100%;
@@ -421,7 +437,7 @@ body.in-app main { flex: 1 1 0; }
     color: var(--text);
     cursor: pointer;
     opacity: 0;
-    transition: opacity .15s;
+    transition: opacity .15s, background-color .25s ease, color .25s ease;
 }
 .fullscreen-btn svg { width: 22px; height: 22px; fill: currentColor; }
 .tile.screen:hover .fullscreen-btn, .fullscreen-btn:focus-visible { opacity: 1; }
@@ -472,22 +488,36 @@ body.in-app main { flex: 1 1 0; }
     height: 22px;
     flex: none;
     border-radius: 50%;
-    background: var(--danger);
+    background: var(--control-danger);
     align-items: center;
     justify-content: center;
 }
-.tile .mic-off svg { width: 14px; height: 14px; fill: var(--text); }
+.tile .mic-off svg { width: 14px; height: 14px; fill: #fff; }
 .tile.audio-off .mic-off { display: inline-flex; }
 .tile.audio-off .name { padding-left: 0; }
 
 /* ---------- Chat ---------- */
 .chat {
     min-height: 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     background: var(--chat-bg);
     color: var(--chat-text);
     border-radius: 12px;
+    overflow: hidden;
+    opacity: 1;
+    transform: translateX(0);
+    transition: opacity .2s ease, transform .28s ease, visibility 0s,
+        background-color .25s ease, color .25s ease;
+}
+.chat-closed .chat {
+    opacity: 0;
+    transform: translateX(16px);
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .28s ease, visibility 0s linear .28s,
+        background-color .25s ease, color .25s ease;
 }
 .chat-header {
     display: flex;
@@ -504,8 +534,18 @@ body.in-app main { flex: 1 1 0; }
     overflow-wrap: anywhere;
     padding: 4px 16px 8px;
 }
+@keyframes chat-message-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
 .chat-empty { color: var(--chat-muted); font-size: 13px; margin: 8px 0; }
-.msg { display: flex; align-items: flex-end; gap: 8px; margin: 0 0 12px; }
+.msg {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    margin: 0 0 12px;
+    animation: chat-message-in .22s ease-out both;
+}
 .msg.mine { flex-direction: row-reverse; }
 .msg > div { min-width: 0; max-width: 80%; }
 .msg .meta { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin: 0 4px 4px; }
@@ -606,10 +646,11 @@ body.in-app main { flex: 1 1 0; }
 .ctrl:hover { background: var(--btn-hover); }
 .ctrl:disabled { opacity: .5; cursor: default; }
 .ctrl svg { width: 22px; height: 22px; fill: var(--text); }
-.ctrl.off { background: var(--danger); }
+.ctrl.off, .ctrl.leave { background: var(--control-danger); }
+.ctrl.off svg, .ctrl.leave svg { fill: #fff; }
 .ctrl.active { background: var(--accent); }
 .ctrl.active svg { fill: var(--bg); }
-.ctrl.leave { width: 64px; border-radius: 24px; background: var(--danger); }
+.ctrl.leave { width: 64px; border-radius: 24px; }
 .ctrl.unread::after {
     content: "";
     position: absolute;
@@ -635,7 +676,7 @@ body.in-app main { flex: 1 1 0; }
     color: var(--toast-text);
     font-size: 14px;
     opacity: 0;
-    transition: opacity .2s;
+    transition: opacity .2s, background-color .25s ease, color .25s ease;
     pointer-events: none;
     z-index: 10;
 }
@@ -711,7 +752,9 @@ body.in-app main { flex: 1 1 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #toast, .tile { transition: none; }
+    #toast, .tile, .call-body, .chat { transition: none; }
+    .tile::after { transition: none; }
+    .msg { animation: none; }
 }
 
 @media (max-width: 900px) {
@@ -728,12 +771,17 @@ body.in-app main { flex: 1 1 0; }
     .call-header { gap: 8px; }
     .room-name { padding: 0 6px; }
     .call-body { grid-template-columns: minmax(0, 1fr); padding: 0 12px; }
+    .chat-closed .call-body { grid-template-columns: minmax(0, 1fr); }
     /* Chat becomes a drawer over the call */
     .chat {
         position: fixed;
         inset: 0 0 80px 0;
         z-index: 5;
         border-radius: 0;
+        transform: translateY(0);
+    }
+    .chat-closed .chat {
+        transform: translateY(16px);
     }
     .controls { display: flex; justify-content: center; padding: 12px 16px 16px; }
     .clock { display: none; }
