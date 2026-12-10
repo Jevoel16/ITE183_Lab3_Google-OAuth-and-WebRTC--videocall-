@@ -352,13 +352,32 @@
         // ==============================
         // VIDEO TILES
         // ==============================
-        function layoutGrid() {
+        function layoutGrid(update) {
+            const previous = new Map(Array.from(videos.children, tile => [tile, tile.getBoundingClientRect()]));
+            update();
             videos.style.setProperty("--cols", Core.gridColumns(videos.children.length));
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            for (const tile of videos.children) {
+                const from = previous.get(tile);
+                if (!from || !tile.animate) continue;
+                const to = tile.getBoundingClientRect();
+                if (!from.width || !from.height || !to.width || !to.height) continue;
+                const x = from.left - to.left;
+                const y = from.top - to.top;
+                const scaleX = from.width / to.width;
+                const scaleY = from.height / to.height;
+                if (Math.abs(x) < 1 && Math.abs(y) < 1 && Math.abs(scaleX - 1) < 0.01 && Math.abs(scaleY - 1) < 0.01) continue;
+                tile.animate([
+                    { transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})`, transformOrigin: "top left" },
+                    { transform: "none", transformOrigin: "top left" }
+                ], { duration: 280, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+            }
         }
 
         function setTileMedia(tile, audio, video) {
             tile.classList.toggle("audio-off", !audio);
             tile.classList.toggle("video-off", !video);
+            if (!audio) tile.classList.remove("speaking");
         }
 
         function createTile(user) {
@@ -378,8 +397,7 @@
             name.textContent = user.name;
             label.append(micOff, name);
             tile.append(video, face, label);
-            videos.appendChild(tile);
-            layoutGrid();
+            layoutGrid(() => videos.appendChild(tile));
             return { tile, video };
         }
 
@@ -408,16 +426,14 @@
             });
             tile.append(video, label, button);
             renderFullscreenButton(tile);
-            afterTile.after(tile);
-            layoutGrid();
+            layoutGrid(() => afterTile.after(tile));
             return { tile, video };
         }
 
         // Removes a screen tile, leaving fullscreen first so no black fullscreen view remains
         function removeScreenTile(tile) {
             if (document.fullscreenElement === tile) document.exitFullscreen().catch(() => {});
-            tile.remove();
-            layoutGrid();
+            layoutGrid(() => tile.remove());
         }
 
         // Enters or leaves fullscreen on a screen tile; iOS Safari only has the video-element fallback
@@ -459,7 +475,7 @@
         // ==============================
         // ACTIVE SPEAKER
         // ==============================
-        // One analyser per audio stream; the loudest tile above a floor gets a ring.
+        // One analyser per audio stream; each tile above the voice floor gets a ring.
         let audioContext = null;
         let speakerTimer = null;
         const meters = new Map(); // tile -> { analyser, source, data }
@@ -481,15 +497,17 @@
         }
 
         function tickSpeaker() {
-            let loudest = null;
-            let peak = 8; // ignore background hiss
             meters.forEach((m, tile) => {
                 m.analyser.getByteTimeDomainData(m.data);
-                let max = 0;
-                for (const v of m.data) max = Math.max(max, Math.abs(v - 128));
-                if (max > peak && !tile.classList.contains("audio-off")) { peak = max; loudest = tile; }
+                let power = 0;
+                for (const value of m.data) {
+                    const sample = (value - 128) / 128;
+                    power += sample * sample;
+                }
+                const level = Math.sqrt(power / m.data.length);
+                const threshold = tile.classList.contains("speaking") ? 0.012 : 0.02;
+                tile.classList.toggle("speaking", !tile.classList.contains("audio-off") && level >= threshold);
             });
-            meters.forEach((m, tile) => tile.classList.toggle("speaking", tile === loudest));
         }
 
         // ==============================
@@ -631,16 +649,20 @@
         function removeParticipant(id, announce) {
             const participant = participants.get(id);
             if (!participant) return;
+            const screenTile = participant.screenIn?.tile;
             participants.delete(id);
             // Screen connections both ways go with them, before their camera tile
             closeScreenOut(participant, false);
-            closeScreenIn(participant);
+            closeScreenIn(participant, false);
             const current = participant.peer;
             participant.peer = null;
             if (current) current.close();
             unmeter(participant.tile);
-            participant.tile.remove();
-            layoutGrid();
+            if (screenTile && document.fullscreenElement === screenTile) document.exitFullscreen().catch(() => {});
+            layoutGrid(() => {
+                participant.tile.remove();
+                if (screenTile) screenTile.remove();
+            });
             if (announce) addSystemMessage(participant.user.name + " left");
             if (call === Core.CALL.IN_CALL) countStatus();
         }
@@ -778,13 +800,13 @@
         }
 
         // Closes the incoming screen connection from a participant and removes its tile
-        function closeScreenIn(participant) {
+        function closeScreenIn(participant, removeTile = true) {
             const screenIn = participant.screenIn;
             if (!screenIn) return;
             participant.screenIn = null;
             screenIn.peer.close();
             // The tile only exists once the track arrived
-            if (screenIn.tile) removeScreenTile(screenIn.tile);
+            if (screenIn.tile && removeTile) removeScreenTile(screenIn.tile);
         }
 
         // Handles one screen signal; a broken screen connection never ends the call
@@ -1426,11 +1448,22 @@
         // THEME (System / Light / Dark)
         // ==============================
         const THEME_KEY = "jmeet.theme";
+        let themeTransitionTimer = null;
 
         function applyTheme(choice) {
             const theme = Core.parseTheme(choice);
+            const root = document.documentElement;
+            const currentTheme = root.dataset.theme || "system";
+            if (theme !== currentTheme && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                root.classList.add("theme-transition");
+                clearTimeout(themeTransitionTimer);
+                themeTransitionTimer = setTimeout(() => {
+                    root.classList.remove("theme-transition");
+                    themeTransitionTimer = null;
+                }, 300);
+            }
             if (theme === "system") delete document.documentElement.dataset.theme;
-            else document.documentElement.dataset.theme = theme;
+            else root.dataset.theme = theme;
             try {
                 if (theme === "system") localStorage.removeItem(THEME_KEY);
                 else localStorage.setItem(THEME_KEY, theme);
