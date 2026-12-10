@@ -126,6 +126,7 @@
                     <div id="chat-log" role="log" aria-live="polite">
                         <p class="chat-empty">Join the call to chat. Only people in this room see messages, and they're gone when everyone leaves.</p>
                     </div>
+                    <button id="chat-jump" class="pill-btn chat-jump" type="button" hidden></button>
                     <form id="chat-form" autocomplete="off">
                         <label for="chat-input" class="visually-hidden">Message</label>
                         <input id="chat-input" maxlength="1000" placeholder="Send a message" disabled>
@@ -204,6 +205,10 @@
         const chatSend = $("chat-send");
         const chatLog = $("chat-log");
         const chatToggle = $("chat-toggle");
+        const chatJump = $("chat-jump");
+        let unseenChat = 0; // messages that arrived while the chat was scrolled up
+        const SHORTCUT_MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "meta" : "ctrl";
+        const SHORTCUT_KEYS = { microphone: "D", camera: "E" };
         const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
         const CHUNK_SIZE = 3000;
         // Cloudflare closes a WebSocket after about 100 s with no traffic
@@ -512,7 +517,9 @@
             button.innerHTML = on ? onIcon : offIcon;
             button.classList.toggle("off", !on);
             button.setAttribute("aria-pressed", String(on));
-            button.title = (on ? "Turn off " : "Turn on ") + what;
+            const key = SHORTCUT_KEYS[what];
+            button.title = (on ? "Turn off " : "Turn on ") + what + ` (${SHORTCUT_MOD === "meta" ? "⌘" : "Ctrl"}+${key})`;
+            button.setAttribute("aria-keyshortcuts", `${SHORTCUT_MOD === "meta" ? "Meta" : "Control"}+${key}`);
         }
 
         function renderControls() {
@@ -552,6 +559,7 @@
 
         function setCall(event) {
             call = Core.callTransition(call, event);
+            status.classList.toggle("busy", call === Core.CALL.JOINING || call === Core.CALL.RECONNECTING);
             renderView();
             renderControls();
             const chatReady = call === Core.CALL.IN_CALL;
@@ -579,8 +587,7 @@
             const content = document.createElement("div");
             content.append(meta, body);
             entry.append(avatar(user, "chat-avatar"), content);
-            chatLog.appendChild(entry);
-            chatLog.scrollTop = chatLog.scrollHeight;
+            appendChat(entry, mine, true);
             if (!mine && !chatOpen()) {
                 chatToggle.classList.add("unread");
                 toast(user.name + ": " + text);
@@ -594,8 +601,34 @@
             const note = document.createElement("p");
             note.className = "msg system";
             note.textContent = text;
-            chatLog.appendChild(note);
-            chatLog.scrollTop = chatLog.scrollHeight;
+            appendChat(note, false, false);
+        }
+
+        function chatAtBottom() {
+            return chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 40;
+        }
+
+        // Follows new messages only if you were already at the bottom (or sent it yourself),
+        // so reading older messages isn't interrupted
+        function appendChat(node, follow, counts) {
+            const stick = follow || chatAtBottom();
+            chatLog.appendChild(node);
+            if (stick) chatLog.scrollTop = chatLog.scrollHeight;
+            else if (counts) {
+                unseenChat++;
+                renderChatJump();
+            }
+        }
+
+        function renderChatJump() {
+            chatJump.hidden = unseenChat === 0;
+            chatJump.textContent = (unseenChat === 1 ? "1 new message" : `${unseenChat} new messages`) + " ↓";
+        }
+
+        function clearChat() {
+            chatLog.replaceChildren();
+            unseenChat = 0;
+            renderChatJump();
         }
 
         function chatOpen() { return !app.classList.contains("chat-closed"); }
@@ -1157,7 +1190,7 @@
 
         async function startCall() {
             $("home-status").textContent = "";
-            chatLog.replaceChildren();
+            clearChat();
             previewGeneration++;
             if (preview !== Core.PREVIEW.OFF) setPreview("handOff");
             setCall("join");
@@ -1357,7 +1390,7 @@
                     errorBox.hidden = true;
                     hideNotice("expired");
                     expiredDismissed = false;
-                    chatLog.replaceChildren();
+                    clearChat();
                     break;
                 case Core.AUTH.FAILED: {
                     const retry = document.createElement("button");
@@ -1480,6 +1513,28 @@
         });
         chatToggle.addEventListener("click", () => setChatOpen(!chatOpen()));
         $("chat-close").addEventListener("click", () => setChatOpen(false));
+        chatLog.addEventListener("scroll", () => {
+            if (unseenChat && chatAtBottom()) {
+                unseenChat = 0;
+                renderChatJump();
+            }
+        });
+        chatJump.addEventListener("click", () => {
+            chatLog.scrollTop = chatLog.scrollHeight;
+            if (!chatInput.disabled) chatInput.focus();
+        });
+        // Ctrl+D mic, Ctrl+E camera (⌘ on Mac), as in Google Meet; works on the home preview too
+        document.addEventListener("keydown", event => {
+            if (event.repeat || event.altKey || event.shiftKey) return;
+            if (!(SHORTCUT_MOD === "meta" ? event.metaKey : event.ctrlKey)) return;
+            const key = event.key.toLowerCase();
+            if (key !== "d" && key !== "e") return;
+            if (app.hidden && home.hidden) return;
+            const inCall = !app.hidden;
+            const button = key === "d" ? (inCall ? audioToggle : previewAudio) : (inCall ? videoToggle : previewVideoToggle);
+            event.preventDefault();
+            if (!button.disabled) button.click();
+        });
         $("audio-unlock").addEventListener("click", () => {
             $("audio-unlock").hidden = true;
             participants.forEach(p => playRemote(p.video));
