@@ -163,3 +163,32 @@ test("parseTheme falls back to system", () => {
     assert.equal(core.parseTheme("dark"), "dark");
     for (const v of [null, "", "Dark", "system", "blue"]) assert.equal(core.parseTheme(v), "system");
 });
+
+test("signalChannel reads camera, screen and screen-reply tags", () => {
+    assert.equal(core.signalChannel({ type: "offer" }), core.CHANNEL.CAMERA);
+    assert.equal(core.signalChannel({ channel: "screen" }), core.CHANNEL.SCREEN);
+    assert.equal(core.signalChannel({ channel: "screen-reply" }), core.CHANNEL.SCREEN_REPLY);
+    for (const v of [null, "offer", 5, { channel: "camera" }, { channel: "other" }]) assert.equal(core.signalChannel(v), null);
+});
+
+test("withChannel tags screen signals and leaves camera ones untouched", () => {
+    const data = { type: "offer" };
+    assert.equal(core.withChannel(data, core.CHANNEL.CAMERA), data);
+    assert.deepEqual(core.withChannel(data, core.CHANNEL.SCREEN), { type: "offer", channel: "screen" });
+    assert.deepEqual(data, { type: "offer" });
+    assert.equal(core.signalChannel(core.withChannel(data, core.CHANNEL.SCREEN_REPLY)), core.CHANNEL.SCREEN_REPLY);
+});
+
+test("shouldPing skips your own messages and an open, visible chat", () => {
+    assert.equal(core.shouldPing({ mine: true, hidden: true, chatOpen: false }), false);
+    assert.equal(core.shouldPing({ mine: false, hidden: false, chatOpen: true }), false);
+    assert.equal(core.shouldPing({ mine: false, hidden: true, chatOpen: true }), true);
+    assert.equal(core.shouldPing({ mine: false, hidden: false, chatOpen: false }), true);
+});
+
+test("presentingText names the shared surface or falls back", () => {
+    assert.equal(core.presentingText("monitor"), "You're presenting your entire screen to this call");
+    assert.equal(core.presentingText("window"), "You're presenting a window to this call");
+    assert.equal(core.presentingText("browser"), "You're presenting a tab to this call");
+    for (const v of [undefined, null, "", "toString", "application"]) assert.equal(core.presentingText(v), "You're presenting to this call");
+});
