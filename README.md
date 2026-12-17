@@ -33,9 +33,10 @@ On top of the starter we redesigned the whole client in the Jmeet look (Google M
 
 | Member | GitHub | Contributions |
 |---|---|---|
-| _Name_ | [@Jevoel16](https://github.com/Jevoel16) | _Server setup, client redesign, README_ |
-| _Name_ | _@username_ | _What they did_ |
-| _Name_ | _@username_ | _What they did_ |
+| _Name_ | [@Jevoel16](https://github.com/Jevoel16) | Bonezegei server, Cloudflare tunnel and proxy, Jmeet redesign, home screen and preview, state machines and tests, README and docs, PR reviews |
+| MirkoLouis | [@MirkoLouis](https://github.com/MirkoLouis) | Linux launcher (`npm run online:linux`), screen share in its own tile with full screen and reconnect, floating sign-in expired and presenting cards, chat ping |
+| Chris Kibra | [@kibrachris](https://github.com/kibrachris) | Joining and reconnecting spinner, "new messages" button in the chat, Ctrl+D / Ctrl+E mic and camera shortcuts |
+| Alsodais Manonguiring | [@orcaaa01](https://github.com/orcaaa01) | Tiles slide into place when people join or leave, a steadier speaking ring, theme fade, cleaner screen tiles when someone leaves |
 
 ## Setup
 
@@ -81,20 +82,19 @@ function gridColumns(n) {
 }
 ```
 
-Each tile has a name badge, a red mic-off badge, and the profile photo or initial when the camera is off. The loudest tile gets an accent ring, measured with a Web Audio analyser per stream:
+Each tile has a name badge, a red mic-off badge, and the profile photo or initial when the camera is off. Every tile that is talking gets an accent ring, measured as the RMS level from a Web Audio analyser per stream. The ring turns on at 0.02 and only turns off below 0.012, so it doesn't flicker between words:
 
 ```js
-meters.forEach((m, tile) => {
-    m.analyser.getByteTimeDomainData(m.data);
-    let max = 0;
-    for (const v of m.data) max = Math.max(max, Math.abs(v - 128));
-    if (max > peak && !tile.classList.contains("audio-off")) { peak = max; loudest = tile; }
-});
+const level = Math.sqrt(power / m.data.length);
+const threshold = tile.classList.contains("speaking") ? 0.012 : 0.02;
+tile.classList.toggle("speaking", !tile.classList.contains("audio-off") && level >= threshold);
 ```
 
-**Control bar.** Round mic and camera buttons turn red when off. Present adds your screen as its own tile next to your camera; viewers can make it full screen. The red Leave button goes back to home.
+When someone joins or leaves, the other tiles slide to their new places instead of jumping (skipped with reduced motion). A spinner shows while joining or reconnecting.
 
-**Chat.** A side panel on desktop and a full-screen drawer on phones, in the same colors as the rest of the theme. The call fits the screen, so long chats scroll inside the panel. Your messages are accent bubbles on the right, others are grey bubbles on the left with their avatar. A dot on the chat button and a toast show new messages while the panel is closed.
+**Control bar.** Round mic and camera buttons turn red when off; Ctrl+D and Ctrl+E (⌘ on Mac) toggle them, as in Google Meet. Present adds your screen as its own tile next to your camera; viewers can make it full screen. The red Leave button goes back to home.
+
+**Chat.** A side panel on desktop and a full-screen drawer on phones, in the same colors as the rest of the theme. The call fits the screen, so long chats scroll inside the panel. Your messages are accent bubbles on the right, others are grey bubbles on the left with their avatar. A dot on the chat button, a toast and a short ping show new messages while the panel is closed or the tab is hidden. If you scrolled up to read older messages, new ones don't pull you down: a "2 new messages ↓" button appears instead.
 
 Sign-in and the call each run on one state machine in `jmeet-core.js`, listed in [docs/state-machines.md](docs/state-machines.md).
 
