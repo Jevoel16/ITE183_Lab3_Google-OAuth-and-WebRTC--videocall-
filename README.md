@@ -35,8 +35,8 @@ On top of the starter we redesigned the whole client in the Jmeet look (Google M
 |---|---|---|
 | Jevoel16 | [@Jevoel16](https://github.com/Jevoel16) | Bonezegei server, Cloudflare tunnel and proxy, Jmeet redesign, home screen and preview, state machines and tests, README and docs, PR reviews |
 | MirkoLouis | [@MirkoLouis](https://github.com/MirkoLouis) | Linux launcher (`npm run online:linux`), screen share in its own tile with full screen and reconnect, floating sign-in expired and presenting cards, chat ping |
-| Chris Kibra | [@kibrachris](https://github.com/kibrachris) | Joining and reconnecting spinner, "new messages" button in the chat, Ctrl+D / Ctrl+E mic and camera shortcuts |
-| Alsodais Manonguiring | [@orcaaa01](https://github.com/orcaaa01) | Tiles slide into place when people join or leave, a steadier speaking ring, theme fade, cleaner screen tiles when someone leaves |
+| kibrachris | [@kibrachris](https://github.com/kibrachris) | Joining and reconnecting spinner, "new messages" button in the chat, Ctrl+D / Ctrl+E mic and camera shortcuts |
+| orcaaa01 | [@orcaaa01](https://github.com/orcaaa01) | Tiles slide into place when people join or leave, a steadier speaking ring, theme fade, cleaner screen tiles when someone leaves |
 
 ## Setup
 
