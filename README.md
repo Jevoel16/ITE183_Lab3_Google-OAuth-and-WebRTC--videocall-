@@ -167,15 +167,13 @@ Open https://<random>.trycloudflare.com
 
 ## Screenshots
 
-<!-- Add the images to docs/images/ with these names -->
-
 | Login | Signed in with Google | Signed in with GitHub |
 |---|---|---|
 | ![Login screen](docs/images/login.png) | ![Call view after Google sign-in](docs/images/google-signed-in.png) | ![Call view after GitHub sign-in](docs/images/github-signed-in.png) |
 
-| Whole group in the call, with chat |
+| Two accounts in one call (Google and GitHub), with the join notices in the chat |
 |---|
-| ![Every member in the call with chat messages](docs/images/group-call.png) |
+| ![Jevoel Orbilla and Sprucetrap tiles side by side, "2 in the call", chat showing both joins](docs/images/group-call.png) |
 
 | Presenting: the screen gets its own tile next to the camera tile |
 |---|
